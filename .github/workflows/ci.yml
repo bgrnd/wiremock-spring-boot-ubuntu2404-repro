@@ -1,0 +1,27 @@
+name: CI
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner:
+          - ubuntu-latest    # currently resolves to ubuntu-24.04 image 20260513.135+ — FAILS
+          - ubuntu-24.04     # same image family as ubuntu-latest — FAILS
+          - ubuntu-22.04     # older image family — PASSES
+    name: test (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version-file: .java-version
+      - name: Print runner image version
+        run: cat /etc/os-release && uname -r
+      - name: mvn verify
+        run: mvn -B verify
