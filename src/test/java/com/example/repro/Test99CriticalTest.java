@@ -1,6 +1,9 @@
 package com.example.repro;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -21,10 +24,13 @@ import static org.assertj.core.api.Assertions.assertThat;
                 baseUrlProperties = "foo.service.url"
         )
 })
-class FooServiceClientTest {
+class Test99CriticalTest {
 
     @Autowired
     private FooServiceClient client;
+
+    @Autowired
+    private AsyncCaller asyncCaller;
 
     @Autowired
     private FooServiceProperties properties;
@@ -33,19 +39,32 @@ class FooServiceClientTest {
     private WireMockServer fooServiceMock;
 
     @Test
-    void getGreeting_returnsStubbedValue() {
-        // Diagnostic: print what the @ConfigurationProperties bean actually bound to
-        System.out.println("DEBUG bound url     = " + properties.getUrl());
-        System.out.println("DEBUG wiremock url  = " + fooServiceMock.baseUrl());
+    void syncCall_returnsStubbedValue() {
+        System.out.println("DEBUG[sync]  bound url    = " + properties.getUrl());
+        System.out.println("DEBUG[sync]  wiremock url = " + fooServiceMock.baseUrl());
 
         fooServiceMock.stubFor(get("/v1/greeting")
                 .willReturn(aResponse()
                         .withStatus(200)
                         .withHeader("Content-Type", "text/plain")
-                        .withBody("hello")));
+                        .withBody("hello-sync")));
 
-        String result = client.getGreeting();
+        assertThat(client.getGreeting()).isEqualTo("hello-sync");
+    }
 
-        assertThat(result).isEqualTo("hello");
+    @Test
+    void asyncCall_returnsStubbedValue() throws InterruptedException, ExecutionException, TimeoutException {
+        System.out.println("DEBUG[async] bound url    = " + properties.getUrl());
+        System.out.println("DEBUG[async] wiremock url = " + fooServiceMock.baseUrl());
+
+        fooServiceMock.stubFor(get("/v1/greeting")
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withHeader("Content-Type", "text/plain")
+                        .withBody("hello-async")));
+
+        String result = asyncCaller.callAsync().get(10, TimeUnit.SECONDS);
+
+        assertThat(result).isEqualTo("hello-async");
     }
 }
